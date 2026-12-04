@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="keywords" content="Hexo Theme Redefine">
+    
+    <meta name="author" content="dawn">
+    
+    <!-- Completely eliminate flash of wrong theme -->
+    <script>
+        (function() {
+            const THEME_KEY = "REDEFINE-THEME-STATUS";
+            const DARK = "dark", LIGHT = "light";
+            
+            // Get preferred theme
+            function getTheme() {
+                try {
+                    const saved = localStorage.getItem(THEME_KEY);
+                    if (saved) {
+                        const { isDark } = JSON.parse(saved);
+                        return isDark ? DARK : LIGHT;
+                    }
+                } catch (e) {}
+                
+                return matchMedia("(prefers-color-scheme: dark)").matches ? DARK : LIGHT;
+            }
+            
+            // Apply theme to document
+            function applyTheme(theme) {
+                const isDark = theme === DARK;
+                const root = document.documentElement;
+                
+                // Set classes for compatibility
+                root.classList.add(theme);
+                root.classList.remove(isDark ? LIGHT : DARK);
+                root.style.colorScheme = theme;
+            }
+            
+            // Initial application
+            const theme = getTheme();
+            applyTheme(theme);
+            
+            // Listen for system preference changes
+            matchMedia("(prefers-color-scheme: dark)").addEventListener("change", ({ matches }) => {
+                // Only update if using system preference (no localStorage entry)
+                if (!localStorage.getItem(THEME_KEY)) {
+                    applyTheme(matches ? DARK : LIGHT);
+                }
+            });
+            
+            // Set body classes ASAP (before DOMContentLoaded)
+            (function() {
+                const addBodyClass = () => {
+                    const b = document.body;
+                    if (!b) return false;
+                    b.classList.add(theme + "-mode");
+                    return true;
+                };
+
+                // Try immediately
+                if (addBodyClass()) return;
+
+                // Observe until body exists
+                const mo = new MutationObserver(() => {
+                    if (addBodyClass()) mo.disconnect();
+                });
+                mo.observe(document.documentElement, { childList: true, subtree: true });
+            })();
+        })();
+    </script>
+    
+    <!-- preconnect -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    
+        
+        
+        
+    
+    <!--- Seo Part-->
+    
+    <link rel="canonical" href="https://sunrisedawn.github.io/2026/12/04/26 清理文件脚本/"/>
+    <meta name="robots" content="index,follow">
+    <meta name="googlebot" content="index,follow">
+    <meta name="revisit-after" content="1 days">
+    
+    
+    
+        
+        <meta name="description" content="dawn&#39;s blog">
+<meta property="og:type" content="article">
+<meta property="og:title" content="mqtt server清理脚本">
+<meta property="og:url" content="https://sunrisedawn.github.io/2026/12/04/26%20%E6%B8%85%E7%90%86%E6%96%87%E4%BB%B6%E8%84%9A%E6%9C%AC/index.html">
+<meta property="og:site_name" content="Hexo">
+<meta property="og:description" content="dawn&#39;s blog">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/images/baizz.jpg">
+<meta property="article:published_time" content="2026-12-04T08:47:35.054Z">
+<meta property="article:modified_time" content="2026-12-04T09:13:34.092Z">
+<meta property="article:author" content="John Doe">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/images/baizz.jpg">
+    
+    
+    <!--- Icon Part-->
+    <link rel="icon" type="image/png" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/images/linboli.jpg" sizes="192x192">
+    <link rel="apple-touch-icon" sizes="180x180" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/images/linboli.jpg">
+    <meta name="theme-color" content="#A31F34">
+    <link rel="shortcut icon" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/images/linboli.jpg">
+    <!--- Page Info-->
+    
+    <title>
+        
+            mqtt server清理脚本 | dawn&#39;s blog
+        
+    </title>
+
+    <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/fonts/Chillax/chillax.css">
+
+    <!--- Inject Part-->
+    
+        
+            
+                
+                    <style>
+                
+    
+            
+                
+                    @media screen and (max-width: 768px) {
+  /* --- 1. 强制显示 & 基础重置 --- */
+  .aplayer {
+    display: block !important;
+  }
+
+  /* --- 2. 播放器宽度与位置（贴左）--- */
+  .aplayer.aplayer-fixed,
+  .aplayer.aplayer-fixed .aplayer-body {
+    max-width: 85% !important;
+    width: auto !important;
+  }
+  .aplayer.aplayer-fixed {
+    left: 8px !important;
+    right: auto !important;
+    bottom: 15px !important;
+  }
+
+  /* --- 3. 强制展开 narrow 状态，与上面 left 保持一致 --- */
+  .aplayer.aplayer-fixed.aplayer-narrow .aplayer-body {
+    left: 8px !important;
+  }
+
+  /* --- 4. 图标尺寸：区分主控按钮与底部小图标 --- */
+  .aplayer.aplayer-fixed .aplayer-pic .aplayer-button {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .aplayer.aplayer-fixed .aplayer-controller .aplayer-icon {
+    width: 17px !important;
+    height: 17px !important;
+    margin: 0 3px !important;
+  }
+  /* 移动端隐藏音量条，省横向空间 */
+  .aplayer.aplayer-fixed .aplayer-volume-wrap {
+    display: none !important;
+  }
+
+  /* --- 4.1 主体面板内部间距，缓解拥挤 --- */
+  .aplayer.aplayer-fixed .aplayer-pic {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  .aplayer.aplayer-fixed .aplayer-music {
+    padding: 6px 10px 0 10px !important;
+  }
+  .aplayer.aplayer-fixed .aplayer-title {
+    font-size: 14px !important;
+    line-height: 1.35 !important;
+  }
+  .aplayer.aplayer-fixed .aplayer-author {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+    margin-top: 2px !important;
+  }
+  .aplayer.aplayer-fixed .aplayer-controller {
+    padding: 0 8px !important;
+    margin-top: 3px !important;
+  }
+  .aplayer.aplayer-fixed .aplayer-bar-wrap {
+    margin: 0 4px !important;
+  }
+  .aplayer.aplayer-fixed .aplayer-time {
+    font-size: 10px !important;
+  }
+
+  /* --- 5. 点击反馈（按下态）--- */
+  .aplayer .aplayer-icon:active {
+    transform: scale(0.92);
+    opacity: 0.8;
+  }
+
+  /* --- 6. 播放列表高度限制 --- */
+  .aplayer.aplayer-fixed .aplayer-list {
+    max-height: 35vh !important;
+    overflow-y: auto !important;
+  }
+}
+
+                
+    
+            
+                
+                    </style>
+                
+    
+
+    
+<link rel="stylesheet" href="/css/style.css">
+
+
+    
+        <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/css/build/tailwind.css">
+    
+
+    <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/fonts/GeistMono/geist-mono.css">
+    <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/fonts/Geist/geist.css">
+    <!--- Font Part-->
+    
+    
+    
+    
+    
+    
+
+    <script id="hexo-configurations">
+    window.config = {"hostname":"sunrisedawn.github.io","root":"/","language":"en"};
+    window.theme = {"articles":{"style":{"font_size":"16px","line_height":1.5,"image_border_radius":"14px","image_alignment":"center","image_caption":false,"link_icon":true,"delete_mask":false,"title_alignment":"left","headings_top_spacing":{"h1":"3.2rem","h2":"2.4rem","h3":"1.9rem","h4":"1.6rem","h5":"1.4rem","h6":"1.3rem"}},"word_count":{"enable":true,"count":true,"min2read":true},"author_label":{"enable":false,"auto":false,"list":[]},"code_block":{"copy":true,"style":"mac","highlight_theme":{"light":"github","dark":"vs2015"},"font":{"enable":false,"family":null,"url":null}},"toc":{"enable":true,"max_depth":3,"number":false,"expand":true,"init_open":true},"copyright":{"enable":false,"default":"cc_by_nc_sa"},"lazyload":true,"pangu_js":false,"recommendation":{"enable":false,"title":"推荐阅读","limit":3,"mobile_limit":2,"placeholder":"/images/wallhaven-wqery6-light.webp","skip_dirs":[]}},"colors":{"primary":"#A31F34","secondary":null,"default_mode":"light"},"global":{"fonts":{"chinese":{"enable":false,"family":null,"url":null},"english":{"enable":false,"family":null,"url":null},"title":{"enable":false,"family":null,"url":null}},"content_max_width":"1000px","sidebar_width":"210px","hover":{"shadow":true,"scale":false},"scroll_progress":{"bar":true,"percentage":true},"website_counter":{"url":"https://cn.vercount.one/js","enable":false,"site_pv":false,"site_uv":false,"post_pv":false},"single_page":true,"preloader":{"enable":false,"custom_message":null},"side_tools":{"gear_rotation":true,"auto_expand":true},"open_graph":{"enable":true,"image":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/images/baizz.jpg","description":"dawn's blog"},"google_analytics":{"enable":false,"id":null}},"home_banner":{"enable":true,"style":"fixed","image":{"light":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/image/003.png","dark":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/image/003.png"},"title":" ","subtitle":{"text":["千 军 万 马 有 谁 能 称 王"],"hitokoto":{"enable":false,"show_author":false,"api":"https://v1.hitokoto.cn"},"typing_speed":100,"backing_speed":80,"starting_delay":500,"backing_delay":1500,"loop":true,"smart_backspace":true},"text_color":{"light":"#fff","dark":"#d1d1b6"},"text_style":{"title_size":"2.8rem","subtitle_size":"1.5rem","line_height":1.2},"custom_font":{"enable":false,"family":"Liu Jian Mao Cao","url":"https://fonts.googleapis.com/css2?family=Liu+Jian+Mao+Cao&display=swap"},"social_links":{"enable":false,"style":"default","links":{"github":null,"instagram":null,"zhihu":null,"twitter":null,"email":null},"qrs":{"weixin":null}}},"plugins":{"feed":{"enable":false},"aplayer":{"enable":true,"type":"fixed","audios":[{"name":"one last kiss","artist":"宇多田光","url":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/music/One%20Last%20Kiss.mp3","cover":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/music/olk.jpg","lrc":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/music/One%20Last%20Kiss.lrc"},{"name":"月光","artist":"胡彦斌","url":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/music/%E8%83%A1%E5%BD%A6%E6%96%8C%20-%20%E6%9C%88%E5%85%89.mp3","cover":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/music/olk.jpg","lrc":"https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/music/%E8%83%A1%E5%BD%A6%E6%96%8C-%E6%9C%88%E5%85%89.lrc"}]},"mermaid":{"enable":false,"version":"11.4.1"}},"version":"2.8.5","navbar":{"auto_hide":false,"color":{"left":"#b9c2d0","right":"#b9c2d0","transparency":80},"width":{"home":"1200px","pages":"1000px"},"links":{"主页":{"path":"/","icon":"fa-regular fa-house"},"分类":{"icon":"fa-solid fa-folder","path":"/categories/"},"摄影":{"icon":"fa-solid fa-image","path":"/masonry/"},"书籍":{"icon":"fa-solid fa-tags","path":"/tags/"},"时间线":{"icon":"fa-regular fa-archive","path":"/archives/"}},"search":{"enable":false,"preload":true}},"page_templates":{"friends_column":2,"tags_style":"blur"},"home":{"sidebar":{"enable":false,"position":"left","first_item":"menu","announcement":null,"show_on_mobile":true,"links":null},"article_date_format":"auto","excerpt_length":200,"categories":{"enable":true,"limit":3},"tags":{"enable":true,"limit":3}},"footerStart":"2022/8/17 11:45:14"};
+    window.lang_ago = {"second":"%s seconds ago","minute":"%s minutes ago","hour":"%s hours ago","day":"%s days ago","week":"%s weeks ago","month":"%s months ago","year":"%s years ago"};
+    window.data = {"masonry":true};
+  </script>
+    
+    <!--- Fontawesome Part-->
+    <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/fontawesome/fontawesome.min.css">
+    <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/fontawesome/brands.min.css">
+    <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/fontawesome/solid.min.css">
+    <link rel="stylesheet" href="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/fontawesome/regular.min.css">
+    
+    
+    
+    
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+
+<body>
+	<div class="progress-bar-container">
+	
+	<span class="scroll-progress-bar"></span>
+	
+
+	
+	<span class="pjax-progress-bar"></span>
+	<!--        <span class="swup-progress-icon">-->
+	<!--            <i class="fa-solid fa-circle-notch fa-spin"></i>-->
+	<!--        </span>-->
+	
+</div>
+
+<main class="page-container" id="swup">
+
+	
+
+	<div class="main-content-container flex flex-col justify-between min-h-dvh">
+		<div class="main-content-header">
+			<header class="navbar-container px-6 md:px-12">
+    <div class="navbar-content transition-navbar ">
+        <div class="left">
+            
+            <a class="logo-title" href="/">
+                
+                dawn&#39;s blog
+                
+            </a>
+        </div>
+
+        <div class="right">
+            <!-- PC -->
+            <div class="desktop">
+                <ul class="navbar-list">
+                    
+                        
+                            
+
+                            <li class="navbar-item">
+                                <!-- Menu -->
+                                <a class=""
+                                   href="/"
+                                        >
+                                    <i class="fa-regular fa-house fa-fw"></i>
+                                    主页
+                                    
+                                </a>
+
+                                <!-- Submenu -->
+                                
+                            </li>
+                    
+                        
+                            
+
+                            <li class="navbar-item">
+                                <!-- Menu -->
+                                <a class=""
+                                   href="/categories/"
+                                        >
+                                    <i class="fa-solid fa-folder fa-fw"></i>
+                                    分类
+                                    
+                                </a>
+
+                                <!-- Submenu -->
+                                
+                            </li>
+                    
+                        
+                            
+
+                            <li class="navbar-item">
+                                <!-- Menu -->
+                                <a class=""
+                                   href="/masonry/"
+                                        >
+                                    <i class="fa-solid fa-image fa-fw"></i>
+                                    摄影
+                                    
+                                </a>
+
+                                <!-- Submenu -->
+                                
+                            </li>
+                    
+                        
+                            
+
+                            <li class="navbar-item">
+                                <!-- Menu -->
+                                <a class=""
+                                   href="/tags/"
+                                        >
+                                    <i class="fa-solid fa-tags fa-fw"></i>
+                                    书籍
+                                    
+                                </a>
+
+                                <!-- Submenu -->
+                                
+                            </li>
+                    
+                        
+                            
+
+                            <li class="navbar-item">
+                                <!-- Menu -->
+                                <a class=""
+                                   href="/archives/"
+                                        >
+                                    <i class="fa-regular fa-archive fa-fw"></i>
+                                    时间线
+                                    
+                                </a>
+
+                                <!-- Submenu -->
+                                
+                            </li>
+                    
+                    
+                </ul>
+            </div>
+            <!-- Mobile -->
+            <div class="mobile">
+                
+                <div class="icon-item navbar-bar">
+                    <div class="navbar-bar-middle"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile sheet -->
+    <div class="navbar-drawer h-dvh w-full absolute top-0 left-0 bg-background-color flex flex-col justify-between">
+        <ul class="drawer-navbar-list flex flex-col px-4 justify-center items-start">
+            
+                
+                    
+
+                    <li class="drawer-navbar-item text-base my-1.5 flex flex-col w-full">
+                        
+                        <a class="py-1.5 px-2 flex flex-row items-center justify-between gap-1 hover:!text-primary active:!text-primary text-2xl font-semibold group border-b border-border-color hover:border-primary w-full "
+                           href="/"
+                        >
+                            <span>
+                                主页
+                            </span>
+                            
+                                <i class="fa-regular fa-house fa-sm fa-fw"></i>
+                            
+                        </a>
+                        
+
+                        
+                    </li>
+            
+                
+                    
+
+                    <li class="drawer-navbar-item text-base my-1.5 flex flex-col w-full">
+                        
+                        <a class="py-1.5 px-2 flex flex-row items-center justify-between gap-1 hover:!text-primary active:!text-primary text-2xl font-semibold group border-b border-border-color hover:border-primary w-full "
+                           href="/categories/"
+                        >
+                            <span>
+                                分类
+                            </span>
+                            
+                                <i class="fa-solid fa-folder fa-sm fa-fw"></i>
+                            
+                        </a>
+                        
+
+                        
+                    </li>
+            
+                
+                    
+
+                    <li class="drawer-navbar-item text-base my-1.5 flex flex-col w-full">
+                        
+                        <a class="py-1.5 px-2 flex flex-row items-center justify-between gap-1 hover:!text-primary active:!text-primary text-2xl font-semibold group border-b border-border-color hover:border-primary w-full "
+                           href="/masonry/"
+                        >
+                            <span>
+                                摄影
+                            </span>
+                            
+                                <i class="fa-solid fa-image fa-sm fa-fw"></i>
+                            
+                        </a>
+                        
+
+                        
+                    </li>
+            
+                
+                    
+
+                    <li class="drawer-navbar-item text-base my-1.5 flex flex-col w-full">
+                        
+                        <a class="py-1.5 px-2 flex flex-row items-center justify-between gap-1 hover:!text-primary active:!text-primary text-2xl font-semibold group border-b border-border-color hover:border-primary w-full "
+                           href="/tags/"
+                        >
+                            <span>
+                                书籍
+                            </span>
+                            
+                                <i class="fa-solid fa-tags fa-sm fa-fw"></i>
+                            
+                        </a>
+                        
+
+                        
+                    </li>
+            
+                
+                    
+
+                    <li class="drawer-navbar-item text-base my-1.5 flex flex-col w-full">
+                        
+                        <a class="py-1.5 px-2 flex flex-row items-center justify-between gap-1 hover:!text-primary active:!text-primary text-2xl font-semibold group border-b border-border-color hover:border-primary w-full "
+                           href="/archives/"
+                        >
+                            <span>
+                                时间线
+                            </span>
+                            
+                                <i class="fa-regular fa-archive fa-sm fa-fw"></i>
+                            
+                        </a>
+                        
+
+                        
+                    </li>
+            
+
+            
+            
+        </ul>
+
+        <div class="statistics flex justify-around my-2.5">
+    <a class="item tag-count-item flex flex-col justify-center items-center w-20" href="/tags">
+        <div class="number text-2xl sm:text-xl text-second-text-color font-semibold">1</div>
+        <div class="label text-third-text-color text-sm">Tags</div>
+    </a>
+    <a class="item tag-count-item flex flex-col justify-center items-center w-20" href="/categories">
+        <div class="number text-2xl sm:text-xl text-second-text-color font-semibold">12</div>
+        <div class="label text-third-text-color text-sm">Categories</div>
+    </a>
+    <a class="item tag-count-item flex flex-col justify-center items-center w-20" href="/archives">
+        <div class="number text-2xl sm:text-xl text-second-text-color font-semibold">27</div>
+        <div class="label text-third-text-color text-sm">Posts</div>
+    </a>
+</div>
+    </div>
+
+    <div class="window-mask"></div>
+
+</header>
+
+
+		</div>
+
+		<div class="main-content-body transition-fade-up">
+			
+
+			<div class="main-content">
+				<div class="post-page-container flex relative justify-between box-border w-full h-full">
+	<div class="article-content-container">
+
+		<div class="article-title relative w-full">
+			
+			<div class="w-full flex items-center pt-6 justify-start">
+				<h1 class="article-title-regular text-second-text-color tracking-tight text-4xl md:text-6xl font-semibold px-2 sm:px-6 md:px-8 py-3">mqtt server清理脚本</h1>
+			</div>
+			
+		</div>
+
+		
+		<div class="article-header flex flex-row gap-2 items-center px-2 sm:px-6 md:px-8">
+			<div class="avatar w-[46px] h-[46px] flex-shrink-0 rounded-medium border border-border-color p-[1px]">
+				<img src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/images/linboli.jpg">
+			</div>
+			<div class="info flex flex-col justify-between">
+				<div class="author flex items-center">
+					<span class="name text-default-text-color text-lg font-semibold">dawn</span>
+					
+				</div>
+				<div class="meta-info">
+					<div class="article-meta-info">
+    <span class="article-date article-meta-item">
+        <i class="fa-regular fa-pen-fancy"></i>&nbsp;
+        <span class="desktop">2026-12-04 16:47:35</span>
+        <span class="mobile">2026-12-04 16:47:35</span>
+        <span class="hover-info">Created</span>
+    </span>
+    
+        <span class="article-date article-meta-item">
+            <i class="fa-regular fa-wrench"></i>&nbsp;
+            <span class="desktop">2026-12-04 17:13:34</span>
+            <span class="mobile">2026-12-04 17:13:34</span>
+            <span class="hover-info">Updated</span>
+        </span>
+    
+
+    
+        <span class="article-categories article-meta-item">
+            <i class="fa-regular fa-folders"></i>&nbsp;
+            <ul>
+                
+                
+                    
+                        
+                        <li>
+                            <a href="/categories/%E8%84%9A%E6%9C%AC%E5%B7%A5%E5%85%B7/">脚本工具</a>&nbsp;
+                        </li>
+                    
+                    
+                
+            </ul>
+        </span>
+    
+    
+
+    
+    
+    
+    
+</div>
+
+				</div>
+			</div>
+		</div>
+		
+
+		
+
+
+		<div class="article-content markdown-body px-2 sm:px-6 md:px-8 pb-8">
+			<h1 id="脚本与计划任务"><a href="#脚本与计划任务" class="headerlink" title="脚本与计划任务"></a>脚本与计划任务</h1><h1 id="1-总览"><a href="#1-总览" class="headerlink" title="1 总览"></a>1 总览</h1><p>使用mqtt server软件时候发现会一直在log文件中写入并存储数据，经过计算1天可达到3个G。<br>写入的数据文件命名原格式 年-月-日.log<br>文件大小达到20M时候，就会重新建文件。<br>log目录下的文件样式</p>
+<div class="code-container" data-rel="Plaintext"><figure class="iseeu highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">2026-12-4.log  #正在写入的文件</span><br><span class="line">2026-12-4-1.log</span><br><span class="line">2026-12-4-2.log</span><br><span class="line">2026-12-4-3.log</span><br></pre></td></tr></table></figure></div>
+
+<p><strong>解决方案：</strong></p>
+<p>使用计划任务让python脚本每日指定时间，执行一次删除当前文件的log目录的所有文件操作，保留今天正在写的日志(因为不可操作)</p>
+<p><strong>原理：</strong></p>
+<p>install_task.bat把 py 注册进计划任务，顺便做一次人工确认。<strong>注册任务这件事不写在 bat 里，而是交给 Python 去做</strong>。</p>
+<p>Windows 计划任务：提供“定时 + 无人值守 + SYSTEM 权限”</p>
+<h2 id="2-部署运行"><a href="#2-部署运行" class="headerlink" title="2 部署运行"></a>2 部署运行</h2><p>两个文件都放到 <code>MQTTServer精简版.exe</code> 所在目录（旁边要有 <code>log</code> 目录）</p>
+<p>以管理员运行install_task.bat</p>
+<h2 id="3-运维"><a href="#3-运维" class="headerlink" title="3 运维"></a>3 运维</h2><p><strong>看任务状态</strong></p>
+<div class="code-container" data-rel="Plaintext"><figure class="iseeu highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">schtasks /query /tn &quot;MQTTServer Log Cleanup&quot; /v /fo LIST</span><br></pre></td></tr></table></figure></div>
+
+<p><strong>改执行时间</strong></p>
+<p>可通过修改python源文件再执行脚本<br>或指令 改成每天 02:30（不重装，只改触发时间）：</p>
+<div class="code-container" data-rel="Bat"><figure class="iseeu highlight bat"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">schtasks /change /tn &quot;MQTTServer Log Cleanup&quot; /st <span class="number">02</span>:<span class="number">30</span></span><br></pre></td></tr></table></figure></div>
+
+<p><strong>卸载</strong></p>
+<div class="code-container" data-rel="Bat"><figure class="iseeu highlight bat"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">install_task.bat /u</span><br></pre></td></tr></table></figure></div>
+
+<p>只删计划任务，文件都留着</p>
+<h2 id="附录"><a href="#附录" class="headerlink" title="附录"></a>附录</h2><h3 id="install-task-bat"><a href="#install-task-bat" class="headerlink" title="install_task.bat"></a>install_task.bat</h3><div class="code-container" data-rel="Plaintext"><figure class="iseeu highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br></pre></td><td class="code"><pre><span class="line">@echo off</span><br><span class="line">rem ==========================================================</span><br><span class="line">rem  MQTTServer log cleanup - install / remove scheduled task</span><br><span class="line">rem</span><br><span class="line">rem  Install : right click -&gt; &quot;Run as administrator&quot;</span><br><span class="line">rem  Remove  : install_task.bat /u</span><br><span class="line">rem</span><br><span class="line">rem  Keep this file free of  if ( ... )  blocks: the folder is</span><br><span class="line">rem  &quot;Program Files (x86)&quot;, and the &quot;)&quot; inside (x86) would close</span><br><span class="line">rem  the block early. Every branch below ends with goto instead.</span><br><span class="line">rem ==========================================================</span><br><span class="line"></span><br><span class="line">setlocal</span><br><span class="line">title MQTTServer log cleanup - install</span><br><span class="line">set &quot;BASE=%~dp0&quot;</span><br><span class="line"></span><br><span class="line">python -c &quot;import sys;sys.exit(0 if sys.version_info[0]&gt;=3 else 1)&quot; &gt;nul 2&gt;&amp;1</span><br><span class="line">if errorlevel 1 goto :no_python</span><br><span class="line"></span><br><span class="line">if /i &quot;%~1&quot;==&quot;/u&quot; goto :uninstall</span><br><span class="line">if not exist &quot;%BASE%mqtt_log_cleanup.py&quot; goto :no_script</span><br><span class="line"></span><br><span class="line">python &quot;%BASE%mqtt_log_cleanup.py&quot; --install-task %1 %2 %3 %4 %5</span><br><span class="line">goto :done</span><br><span class="line"></span><br><span class="line">:no_python</span><br><span class="line">echo.</span><br><span class="line">echo [ERROR] Python 3 not found in PATH.</span><br><span class="line">echo         Open a command prompt and type: python --version</span><br><span class="line">echo         If that fails, install Python or add it to PATH.</span><br><span class="line">echo.</span><br><span class="line">goto :done</span><br><span class="line"></span><br><span class="line">:no_script</span><br><span class="line">echo.</span><br><span class="line">echo [ERROR] mqtt_log_cleanup.py not found next to this file:</span><br><span class="line">echo         %BASE%</span><br><span class="line">echo.</span><br><span class="line">goto :done</span><br><span class="line"></span><br><span class="line">:uninstall</span><br><span class="line">echo Removing the scheduled task ...</span><br><span class="line">python &quot;%BASE%mqtt_log_cleanup.py&quot; --uninstall-task</span><br><span class="line">goto :done</span><br><span class="line"></span><br><span class="line">:done</span><br><span class="line">echo.</span><br><span class="line">echo Done. Press any key to close this window.</span><br><span class="line">pause &gt;nul</span><br><span class="line">exit /b 0</span><br><span class="line"></span><br></pre></td></tr></table></figure></div>
+
+<h3 id="mqtt-log-cleanup-py"><a href="#mqtt-log-cleanup-py" class="headerlink" title="mqtt_log_cleanup.py"></a>mqtt_log_cleanup.py</h3><div class="code-container" data-rel="Plaintext"><figure class="iseeu highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br><span class="line">146</span><br><span class="line">147</span><br><span class="line">148</span><br><span class="line">149</span><br><span class="line">150</span><br><span class="line">151</span><br><span class="line">152</span><br><span class="line">153</span><br><span class="line">154</span><br><span class="line">155</span><br><span class="line">156</span><br><span class="line">157</span><br><span class="line">158</span><br><span class="line">159</span><br><span class="line">160</span><br><span class="line">161</span><br><span class="line">162</span><br><span class="line">163</span><br><span class="line">164</span><br><span class="line">165</span><br><span class="line">166</span><br><span class="line">167</span><br><span class="line">168</span><br><span class="line">169</span><br><span class="line">170</span><br><span class="line">171</span><br><span class="line">172</span><br><span class="line">173</span><br><span class="line">174</span><br><span class="line">175</span><br><span class="line">176</span><br><span class="line">177</span><br><span class="line">178</span><br><span class="line">179</span><br><span class="line">180</span><br><span class="line">181</span><br><span class="line">182</span><br><span class="line">183</span><br><span class="line">184</span><br><span class="line">185</span><br><span class="line">186</span><br><span class="line">187</span><br><span class="line">188</span><br><span class="line">189</span><br><span class="line">190</span><br><span class="line">191</span><br><span class="line">192</span><br><span class="line">193</span><br><span class="line">194</span><br><span class="line">195</span><br><span class="line">196</span><br><span class="line">197</span><br><span class="line">198</span><br><span class="line">199</span><br><span class="line">200</span><br><span class="line">201</span><br><span class="line">202</span><br><span class="line">203</span><br><span class="line">204</span><br><span class="line">205</span><br><span class="line">206</span><br><span class="line">207</span><br><span class="line">208</span><br><span class="line">209</span><br><span class="line">210</span><br><span class="line">211</span><br><span class="line">212</span><br><span class="line">213</span><br><span class="line">214</span><br><span class="line">215</span><br><span class="line">216</span><br><span class="line">217</span><br><span class="line">218</span><br><span class="line">219</span><br><span class="line">220</span><br><span class="line">221</span><br><span class="line">222</span><br><span class="line">223</span><br><span class="line">224</span><br><span class="line">225</span><br><span class="line">226</span><br><span class="line">227</span><br><span class="line">228</span><br><span class="line">229</span><br><span class="line">230</span><br><span class="line">231</span><br><span class="line">232</span><br><span class="line">233</span><br><span class="line">234</span><br><span class="line">235</span><br><span class="line">236</span><br><span class="line">237</span><br><span class="line">238</span><br><span class="line">239</span><br><span class="line">240</span><br><span class="line">241</span><br><span class="line">242</span><br><span class="line">243</span><br><span class="line">244</span><br><span class="line">245</span><br><span class="line">246</span><br><span class="line">247</span><br><span class="line">248</span><br><span class="line">249</span><br><span class="line">250</span><br><span class="line">251</span><br><span class="line">252</span><br><span class="line">253</span><br><span class="line">254</span><br><span class="line">255</span><br><span class="line">256</span><br><span class="line">257</span><br><span class="line">258</span><br><span class="line">259</span><br><span class="line">260</span><br><span class="line">261</span><br><span class="line">262</span><br><span class="line">263</span><br><span class="line">264</span><br><span class="line">265</span><br><span class="line">266</span><br><span class="line">267</span><br><span class="line">268</span><br><span class="line">269</span><br><span class="line">270</span><br><span class="line">271</span><br><span class="line">272</span><br><span class="line">273</span><br><span class="line">274</span><br><span class="line">275</span><br><span class="line">276</span><br><span class="line">277</span><br><span class="line">278</span><br><span class="line">279</span><br><span class="line">280</span><br><span class="line">281</span><br><span class="line">282</span><br><span class="line">283</span><br><span class="line">284</span><br><span class="line">285</span><br><span class="line">286</span><br><span class="line">287</span><br><span class="line">288</span><br><span class="line">289</span><br><span class="line">290</span><br><span class="line">291</span><br><span class="line">292</span><br><span class="line">293</span><br><span class="line">294</span><br><span class="line">295</span><br><span class="line">296</span><br><span class="line">297</span><br><span class="line">298</span><br><span class="line">299</span><br><span class="line">300</span><br><span class="line">301</span><br><span class="line">302</span><br><span class="line">303</span><br><span class="line">304</span><br><span class="line">305</span><br><span class="line">306</span><br><span class="line">307</span><br><span class="line">308</span><br><span class="line">309</span><br><span class="line">310</span><br><span class="line">311</span><br><span class="line">312</span><br><span class="line">313</span><br><span class="line">314</span><br><span class="line">315</span><br><span class="line">316</span><br><span class="line">317</span><br><span class="line">318</span><br><span class="line">319</span><br><span class="line">320</span><br><span class="line">321</span><br><span class="line">322</span><br><span class="line">323</span><br><span class="line">324</span><br><span class="line">325</span><br><span class="line">326</span><br><span class="line">327</span><br><span class="line">328</span><br><span class="line">329</span><br><span class="line">330</span><br><span class="line">331</span><br><span class="line">332</span><br><span class="line">333</span><br><span class="line">334</span><br><span class="line">335</span><br><span class="line">336</span><br><span class="line">337</span><br><span class="line">338</span><br><span class="line">339</span><br><span class="line">340</span><br><span class="line">341</span><br><span class="line">342</span><br><span class="line">343</span><br><span class="line">344</span><br><span class="line">345</span><br><span class="line">346</span><br><span class="line">347</span><br><span class="line">348</span><br><span class="line">349</span><br><span class="line">350</span><br><span class="line">351</span><br><span class="line">352</span><br><span class="line">353</span><br><span class="line">354</span><br><span class="line">355</span><br><span class="line">356</span><br><span class="line">357</span><br><span class="line">358</span><br><span class="line">359</span><br><span class="line">360</span><br><span class="line">361</span><br><span class="line">362</span><br><span class="line">363</span><br><span class="line">364</span><br><span class="line">365</span><br><span class="line">366</span><br><span class="line">367</span><br><span class="line">368</span><br><span class="line">369</span><br><span class="line">370</span><br><span class="line">371</span><br><span class="line">372</span><br><span class="line">373</span><br><span class="line">374</span><br><span class="line">375</span><br><span class="line">376</span><br><span class="line">377</span><br><span class="line">378</span><br><span class="line">379</span><br><span class="line">380</span><br><span class="line">381</span><br><span class="line">382</span><br><span class="line">383</span><br><span class="line">384</span><br><span class="line">385</span><br><span class="line">386</span><br><span class="line">387</span><br><span class="line">388</span><br><span class="line">389</span><br><span class="line">390</span><br><span class="line">391</span><br><span class="line">392</span><br><span class="line">393</span><br><span class="line">394</span><br><span class="line">395</span><br><span class="line">396</span><br><span class="line">397</span><br><span class="line">398</span><br><span class="line">399</span><br><span class="line">400</span><br><span class="line">401</span><br><span class="line">402</span><br><span class="line">403</span><br><span class="line">404</span><br><span class="line">405</span><br><span class="line">406</span><br><span class="line">407</span><br><span class="line">408</span><br><span class="line">409</span><br><span class="line">410</span><br><span class="line">411</span><br><span class="line">412</span><br><span class="line">413</span><br><span class="line">414</span><br><span class="line">415</span><br><span class="line">416</span><br><span class="line">417</span><br><span class="line">418</span><br><span class="line">419</span><br><span class="line">420</span><br><span class="line">421</span><br><span class="line">422</span><br><span class="line">423</span><br><span class="line">424</span><br><span class="line">425</span><br><span class="line">426</span><br><span class="line">427</span><br><span class="line">428</span><br><span class="line">429</span><br><span class="line">430</span><br><span class="line">431</span><br><span class="line">432</span><br><span class="line">433</span><br><span class="line">434</span><br><span class="line">435</span><br><span class="line">436</span><br><span class="line">437</span><br><span class="line">438</span><br><span class="line">439</span><br><span class="line">440</span><br><span class="line">441</span><br><span class="line">442</span><br><span class="line">443</span><br><span class="line">444</span><br><span class="line">445</span><br><span class="line">446</span><br><span class="line">447</span><br><span class="line">448</span><br><span class="line">449</span><br><span class="line">450</span><br><span class="line">451</span><br><span class="line">452</span><br><span class="line">453</span><br><span class="line">454</span><br><span class="line">455</span><br><span class="line">456</span><br><span class="line">457</span><br><span class="line">458</span><br><span class="line">459</span><br><span class="line">460</span><br><span class="line">461</span><br><span class="line">462</span><br><span class="line">463</span><br><span class="line">464</span><br><span class="line">465</span><br><span class="line">466</span><br><span class="line">467</span><br><span class="line">468</span><br><span class="line">469</span><br><span class="line">470</span><br><span class="line">471</span><br><span class="line">472</span><br><span class="line">473</span><br><span class="line">474</span><br><span class="line">475</span><br><span class="line">476</span><br><span class="line">477</span><br><span class="line">478</span><br><span class="line">479</span><br><span class="line">480</span><br><span class="line">481</span><br><span class="line">482</span><br><span class="line">483</span><br><span class="line">484</span><br><span class="line">485</span><br><span class="line">486</span><br><span class="line">487</span><br><span class="line">488</span><br><span class="line">489</span><br><span class="line">490</span><br><span class="line">491</span><br><span class="line">492</span><br><span class="line">493</span><br><span class="line">494</span><br><span class="line">495</span><br><span class="line">496</span><br><span class="line">497</span><br><span class="line">498</span><br><span class="line">499</span><br><span class="line">500</span><br><span class="line">501</span><br><span class="line">502</span><br><span class="line">503</span><br><span class="line">504</span><br><span class="line">505</span><br><span class="line">506</span><br><span class="line">507</span><br><span class="line">508</span><br><span class="line">509</span><br><span class="line">510</span><br><span class="line">511</span><br><span class="line">512</span><br><span class="line">513</span><br></pre></td><td class="code"><pre><span class="line">#!/usr/bin/env python3</span><br><span class="line"># -*- coding: utf-8 -*-</span><br><span class="line">&quot;&quot;&quot;</span><br><span class="line">MQTTServer 日志清理脚本（Windows / Python 3.8+，只在 3.12 上实测）</span><br><span class="line"></span><br><span class="line">规则：</span><br><span class="line">    保留今天的  &lt;YYYY-MM-DD&gt;.log      （程序正在往这个文件里写）</span><br><span class="line">    删除        今天的  &lt;YYYY-MM-DD&gt;-N.log （已滚动的分片）</span><br><span class="line">    删除        昨天及更早的所有文件</span><br><span class="line"></span><br><span class="line">默认清理“本脚本所在目录下的 log”，所以把脚本放到 MQTTServer精简版.exe</span><br><span class="line">旁边即可，不用写任何绝对路径。</span><br><span class="line"></span><br><span class="line">用法：</span><br><span class="line">    python mqtt_log_cleanup.py --dry-run        只看不删</span><br><span class="line">    python mqtt_log_cleanup.py                  真删</span><br><span class="line">    python mqtt_log_cleanup.py --keep-days 1    保留今天全部分片</span><br><span class="line">    python mqtt_log_cleanup.py --log-dir &quot;D:\\xxx\\log&quot;   指定别的目录</span><br><span class="line"></span><br><span class="line">退出码：0 正常；1 有文件删不掉或目录异常。</span><br><span class="line">&quot;&quot;&quot;</span><br><span class="line"></span><br><span class="line">import argparse</span><br><span class="line">import datetime</span><br><span class="line">import os</span><br><span class="line">import re</span><br><span class="line">import stat</span><br><span class="line">import subprocess</span><br><span class="line">import sys</span><br><span class="line">import tempfile</span><br><span class="line">import time</span><br><span class="line">from xml.sax.saxutils import escape as xml_escape</span><br><span class="line"></span><br><span class="line">DEFAULT_LOG_DIR = &quot;log&quot;   # 相对脚本所在目录；也可传绝对路径</span><br><span class="line">REPORT_MAX_BYTES = 5 * 1024 * 1024</span><br><span class="line">TASK_NAME = &quot;MQTTServer Log Cleanup&quot;</span><br><span class="line">TASK_TIME = &quot;11:25&quot;</span><br><span class="line"></span><br><span class="line">DATE_RE = re.compile(r&quot;^(\d&#123;4&#125;)-(\d&#123;2&#125;)-(\d&#123;2&#125;)&quot;)</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def human(n):</span><br><span class="line">    &quot;&quot;&quot;字节数转可读字符串。&quot;&quot;&quot;</span><br><span class="line">    for unit in (&quot;B&quot;, &quot;KB&quot;, &quot;MB&quot;, &quot;GB&quot;, &quot;TB&quot;):</span><br><span class="line">        if n &lt; 1024 or unit == &quot;TB&quot;:</span><br><span class="line">            return &quot;%.2f %s&quot; % (n, unit) if unit != &quot;B&quot; else &quot;%d B&quot; % n</span><br><span class="line">        n /= 1024.0</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def default_report_path():</span><br><span class="line">    base = os.environ.get(&quot;ProgramData&quot;) or r&quot;C:\ProgramData&quot;</span><br><span class="line">    return os.path.join(base, &quot;MQTTCleanup&quot;, &quot;cleanup.log&quot;)</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def name_date(filename):</span><br><span class="line">    &quot;&quot;&quot;从文件名取日期：2026-12-04.log / 2026-12-04-3.log -&gt; date；取不到返回 None。&quot;&quot;&quot;</span><br><span class="line">    m = DATE_RE.match(filename)</span><br><span class="line">    if not m:</span><br><span class="line">        return None</span><br><span class="line">    try:</span><br><span class="line">        return datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))</span><br><span class="line">    except ValueError:</span><br><span class="line">        return None</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">class Reporter(object):</span><br><span class="line">    def __init__(self, path, dry_run):</span><br><span class="line">        self.path = path</span><br><span class="line">        self.dry_run = dry_run</span><br><span class="line"></span><br><span class="line">    def __call__(self, message, level=&quot;INFO&quot;):</span><br><span class="line">        line = &quot;%s [%-5s] %s&quot; % (time.strftime(&quot;%Y-%m-%d %H:%M:%S&quot;), level, message)</span><br><span class="line">        print(line)</span><br><span class="line">        if self.dry_run or not self.path:</span><br><span class="line">            return</span><br><span class="line">        try:</span><br><span class="line">            folder = os.path.dirname(self.path)</span><br><span class="line">            if folder and not os.path.isdir(folder):</span><br><span class="line">                os.makedirs(folder)</span><br><span class="line">            fresh = not os.path.exists(self.path)</span><br><span class="line">            # 新建时写 BOM，之后追加不再写：老版本记事本也能正确识别中文</span><br><span class="line">            with open(self.path, &quot;a&quot;, encoding=&quot;utf-8-sig&quot; if fresh else &quot;utf-8&quot;) as fh:</span><br><span class="line">                fh.write(line + &quot;\n&quot;)</span><br><span class="line">        except OSError:</span><br><span class="line">            pass</span><br><span class="line"></span><br><span class="line">    def rotate(self):</span><br><span class="line">        if self.dry_run or not self.path or not os.path.exists(self.path):</span><br><span class="line">            return</span><br><span class="line">        try:</span><br><span class="line">            if os.path.getsize(self.path) &gt; REPORT_MAX_BYTES:</span><br><span class="line">                backup = self.path + &quot;.1&quot;</span><br><span class="line">                if os.path.exists(backup):</span><br><span class="line">                    os.remove(backup)</span><br><span class="line">                os.replace(self.path, backup)</span><br><span class="line">        except OSError:</span><br><span class="line">            pass</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def collect_files(root):</span><br><span class="line">    &quot;&quot;&quot;递归收集所有文件（含子目录），返回绝对路径列表。&quot;&quot;&quot;</span><br><span class="line">    result = []</span><br><span class="line">    for dirpath, _dirnames, filenames in os.walk(root, onerror=lambda e: None):</span><br><span class="line">        for name in filenames:</span><br><span class="line">            result.append(os.path.join(dirpath, name))</span><br><span class="line">    return result</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def is_admin():</span><br><span class="line">    try:</span><br><span class="line">        import ctypes</span><br><span class="line">        return bool(ctypes.windll.shell32.IsUserAnAdmin())</span><br><span class="line">    except Exception:</span><br><span class="line">        return False</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def run_schtasks(arg_list):</span><br><span class="line">    &quot;&quot;&quot;调用 schtasks，返回 (返回码, 输出)。启动失败也按错误返回，不抛异常。&quot;&quot;&quot;</span><br><span class="line">    try:</span><br><span class="line">        proc = subprocess.run([&quot;schtasks.exe&quot;] + arg_list,</span><br><span class="line">                              capture_output=True, text=True, errors=&quot;replace&quot;)</span><br><span class="line">        return proc.returncode, ((proc.stdout or &quot;&quot;) + (proc.stderr or &quot;&quot;)).strip()</span><br><span class="line">    except Exception as exc:</span><br><span class="line">        return 900, &quot;无法启动 schtasks.exe：%s&quot; % exc</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">TASK_XML = &quot;&quot;&quot;&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-16&quot;?&gt;</span><br><span class="line">&lt;Task version=&quot;1.2&quot; xmlns=&quot;http://schemas.microsoft.com/windows/2004/02/mit/task&quot;&gt;</span><br><span class="line">  &lt;RegistrationInfo&gt;</span><br><span class="line">    &lt;Date&gt;&#123;now&#125;&lt;/Date&gt;</span><br><span class="line">    &lt;Author&gt;mqtt_log_cleanup&lt;/Author&gt;</span><br><span class="line">    &lt;Description&gt;Clean the MQTTServer log directory, keep only today&#x27;s log file.&lt;/Description&gt;</span><br><span class="line">  &lt;/RegistrationInfo&gt;</span><br><span class="line">  &lt;Triggers&gt;</span><br><span class="line">    &lt;CalendarTrigger&gt;</span><br><span class="line">      &lt;StartBoundary&gt;&#123;start&#125;&lt;/StartBoundary&gt;</span><br><span class="line">      &lt;Enabled&gt;true&lt;/Enabled&gt;</span><br><span class="line">      &lt;ScheduleByDay&gt;</span><br><span class="line">        &lt;DaysInterval&gt;1&lt;/DaysInterval&gt;</span><br><span class="line">      &lt;/ScheduleByDay&gt;</span><br><span class="line">    &lt;/CalendarTrigger&gt;</span><br><span class="line">  &lt;/Triggers&gt;</span><br><span class="line">  &lt;Principals&gt;</span><br><span class="line">    &lt;Principal id=&quot;Author&quot;&gt;</span><br><span class="line">      &lt;UserId&gt;S-1-5-18&lt;/UserId&gt;</span><br><span class="line">      &lt;RunLevel&gt;HighestAvailable&lt;/RunLevel&gt;</span><br><span class="line">    &lt;/Principal&gt;</span><br><span class="line">  &lt;/Principals&gt;</span><br><span class="line">  &lt;Settings&gt;</span><br><span class="line">    &lt;MultipleInstancesPolicy&gt;IgnoreNew&lt;/MultipleInstancesPolicy&gt;</span><br><span class="line">    &lt;DisallowStartIfOnBatteries&gt;false&lt;/DisallowStartIfOnBatteries&gt;</span><br><span class="line">    &lt;StopIfGoingOnBatteries&gt;false&lt;/StopIfGoingOnBatteries&gt;</span><br><span class="line">    &lt;AllowHardTerminate&gt;true&lt;/AllowHardTerminate&gt;</span><br><span class="line">    &lt;StartWhenAvailable&gt;true&lt;/StartWhenAvailable&gt;</span><br><span class="line">    &lt;RunOnlyIfNetworkAvailable&gt;false&lt;/RunOnlyIfNetworkAvailable&gt;</span><br><span class="line">    &lt;IdleSettings&gt;</span><br><span class="line">      &lt;StopOnIdleEnd&gt;false&lt;/StopOnIdleEnd&gt;</span><br><span class="line">      &lt;RestartOnIdle&gt;false&lt;/RestartOnIdle&gt;</span><br><span class="line">    &lt;/IdleSettings&gt;</span><br><span class="line">    &lt;AllowStartOnDemand&gt;true&lt;/AllowStartOnDemand&gt;</span><br><span class="line">    &lt;Enabled&gt;true&lt;/Enabled&gt;</span><br><span class="line">    &lt;Hidden&gt;false&lt;/Hidden&gt;</span><br><span class="line">    &lt;RunOnlyIfIdle&gt;false&lt;/RunOnlyIfIdle&gt;</span><br><span class="line">    &lt;WakeToRun&gt;false&lt;/WakeToRun&gt;</span><br><span class="line">    &lt;ExecutionTimeLimit&gt;PT1H&lt;/ExecutionTimeLimit&gt;</span><br><span class="line">    &lt;Priority&gt;7&lt;/Priority&gt;</span><br><span class="line">  &lt;/Settings&gt;</span><br><span class="line">  &lt;Actions Context=&quot;Author&quot;&gt;</span><br><span class="line">    &lt;Exec&gt;</span><br><span class="line">      &lt;Command&gt;&#123;command&#125;&lt;/Command&gt;</span><br><span class="line">      &lt;Arguments&gt;&#123;arguments&#125;&lt;/Arguments&gt;</span><br><span class="line">    &lt;/Exec&gt;</span><br><span class="line">  &lt;/Actions&gt;</span><br><span class="line">&lt;/Task&gt;</span><br><span class="line">&quot;&quot;&quot;</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def next_start_time(daily_at):</span><br><span class="line">    &quot;&quot;&quot;今天的 hh:mm；如果已经过了就顺延到明天，避免注册完立刻补跑一次。&quot;&quot;&quot;</span><br><span class="line">    try:</span><br><span class="line">        hour, minute = [int(part) for part in daily_at.split(&quot;:&quot;)]</span><br><span class="line">    except ValueError:</span><br><span class="line">        raise SystemExit(&quot;时间格式不对，应为 HH:MM，例如 03:30&quot;)</span><br><span class="line">    if not (0 &lt;= hour &lt;= 23 and 0 &lt;= minute &lt;= 59):</span><br><span class="line">        raise SystemExit(&quot;时间超出范围，应为 00:00 - 23:59&quot;)</span><br><span class="line">    now = datetime.datetime.now()</span><br><span class="line">    start = now.replace(hour=hour, minute=minute, second=0, microsecond=0)</span><br><span class="line">    if start &lt;= now:</span><br><span class="line">        start += datetime.timedelta(days=1)</span><br><span class="line">    return start</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def python_in_machine_path(py_exe):</span><br><span class="line">    &quot;&quot;&quot;python 所在目录是否在机器级 PATH 里（SYSTEM 账号能用到的就是这一份）。&quot;&quot;&quot;</span><br><span class="line">    try:</span><br><span class="line">        import winreg</span><br><span class="line">        key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,</span><br><span class="line">                             r&quot;SYSTEM\CurrentControlSet\Control\Session Manager\Environment&quot;)</span><br><span class="line">        try:</span><br><span class="line">            value, _ = winreg.QueryValueEx(key, &quot;Path&quot;)</span><br><span class="line">        finally:</span><br><span class="line">            winreg.CloseKey(key)</span><br><span class="line">    except Exception:</span><br><span class="line">        return False</span><br><span class="line"></span><br><span class="line">    folder = os.path.normpath(os.path.dirname(py_exe)).rstrip(&quot;\\&quot;).lower()</span><br><span class="line">    for raw in value.split(&quot;;&quot;):</span><br><span class="line">        part = os.path.expandvars(raw.strip())</span><br><span class="line">        if part and os.path.normpath(part).rstrip(&quot;\\&quot;).lower() == folder:</span><br><span class="line">            return True</span><br><span class="line">    return False</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def install_task(daily_at):</span><br><span class="line">    if not is_admin():</span><br><span class="line">        print(&quot;[ERROR] 需要管理员权限：右键 install_task.bat -&gt; 以管理员身份运行&quot;)</span><br><span class="line">        return 1</span><br><span class="line"></span><br><span class="line">    # 脚本原地使用，不再复制到 ProgramData：</span><br><span class="line">    # log 目录是相对脚本位置的，脚本挪走相对路径就失效了。</span><br><span class="line">    target = os.path.abspath(__file__)</span><br><span class="line">    here = os.path.dirname(target)</span><br><span class="line">    if &quot;\\temp\\&quot; in (here.lower() + &quot;\\&quot;):</span><br><span class="line">        print(&quot;[WARN] 脚本现在在临时目录里：%s&quot; % here)</span><br><span class="line">        print(&quot;       建议先把它放到 MQTTServer 目录（和 exe 同级）再安装，&quot;)</span><br><span class="line">        print(&quot;       否则临时目录被清理后任务就失效了。&quot;)</span><br><span class="line">        print(&quot;&quot;)</span><br><span class="line"></span><br><span class="line">    start = next_start_time(daily_at)</span><br><span class="line"></span><br><span class="line">    # 优先用 &quot;python.exe&quot;：它在系统 PATH 里，重装/升级 Python 也不用改任务。</span><br><span class="line">    # 只有 python 装在用户目录（不在机器级 PATH）时，才退回绝对路径。</span><br><span class="line">    if python_in_machine_path(sys.executable):</span><br><span class="line">        command = &quot;python.exe&quot;</span><br><span class="line">        how = &quot;python.exe（在系统 PATH 里，重装 Python 也不用改任务）&quot;</span><br><span class="line">    else:</span><br><span class="line">        command = sys.executable</span><br><span class="line">        how = &quot;%s（不在系统 PATH，只能用绝对路径）&quot; % sys.executable</span><br><span class="line"></span><br><span class="line">    xml_text = TASK_XML.format(</span><br><span class="line">        now=datetime.datetime.now().strftime(&quot;%Y-%m-%dT%H:%M:%S&quot;),</span><br><span class="line">        start=start.strftime(&quot;%Y-%m-%dT%H:%M:%S&quot;),</span><br><span class="line">        command=xml_escape(command),</span><br><span class="line">        arguments=xml_escape(&#x27;&quot;%s&quot;&#x27; % target),</span><br><span class="line">    )</span><br><span class="line"></span><br><span class="line">    xml_path = os.path.join(tempfile.gettempdir(), &quot;mqtt_cleanup_task.xml&quot;)</span><br><span class="line">    with open(xml_path, &quot;w&quot;, encoding=&quot;utf-16&quot;) as fh:</span><br><span class="line">        fh.write(xml_text)</span><br><span class="line"></span><br><span class="line">    code, out = run_schtasks([&quot;/create&quot;, &quot;/tn&quot;, TASK_NAME, &quot;/xml&quot;, xml_path, &quot;/f&quot;])</span><br><span class="line">    try:</span><br><span class="line">        os.remove(xml_path)</span><br><span class="line">    except OSError:</span><br><span class="line">        pass</span><br><span class="line"></span><br><span class="line">    catch_up = (code == 0)</span><br><span class="line">    if code != 0:</span><br><span class="line">        # 老系统导入 XML 可能失败，退回最简单的写法（没有“错过补跑”）</span><br><span class="line">        code, out = run_schtasks([&quot;/create&quot;, &quot;/tn&quot;, TASK_NAME,</span><br><span class="line">                                  &quot;/tr&quot;, &#x27;&quot;%s&quot; &quot;%s&quot;&#x27; % (command, target),</span><br><span class="line">                                  &quot;/sc&quot;, &quot;DAILY&quot;, &quot;/st&quot;, daily_at,</span><br><span class="line">                                  &quot;/ru&quot;, &quot;SYSTEM&quot;, &quot;/rl&quot;, &quot;HIGHEST&quot;, &quot;/f&quot;])</span><br><span class="line">    if code != 0:</span><br><span class="line">        print(&quot;[ERROR] 创建计划任务失败：&quot;)</span><br><span class="line">        print(out)</span><br><span class="line">        print(&quot;&quot;)</span><br><span class="line">        print(&quot;        手工建也可以：taskschd.msc -&gt; 创建任务&quot;)</span><br><span class="line">        print(&quot;          用户 = SYSTEM，勾选“使用最高权限运行”&quot;)</span><br><span class="line">        print(&quot;          触发器 = 每天 %s&quot; % daily_at)</span><br><span class="line">        print(&quot;          操作 = 启动程序 %s&quot; % command)</span><br><span class="line">        print(&quot;          添加参数 = \&quot;%s\&quot;&quot; % target)</span><br><span class="line">        return 1</span><br><span class="line"></span><br><span class="line">    print(&quot;[OK] 已创建计划任务：%s（每天 %s，SYSTEM 身份运行）&quot; % (TASK_NAME, daily_at))</span><br><span class="line">    print(&quot;     首次执行：%s&quot; % start.strftime(&quot;%Y-%m-%d %H:%M&quot;))</span><br><span class="line">    print(&quot;     Python : %s&quot; % how)</span><br><span class="line">    print(&quot;     脚本   : %s&quot; % target)</span><br><span class="line">    print(&quot;     报告   : %s&quot; % default_report_path())</span><br><span class="line">    if catch_up:</span><br><span class="line">        print(&quot;     已开启“错过就补跑”：到点时机器关着，开机后会补一次&quot;)</span><br><span class="line">    else:</span><br><span class="line">        print(&quot;     [警告] 未能开启“错过就补跑”，到点时机器必须开着才会执行&quot;)</span><br><span class="line">    print(&quot;&quot;)</span><br><span class="line">    print(&quot;     立即试跑：schtasks /run /tn \&quot;%s\&quot;&quot; % TASK_NAME)</span><br><span class="line">    print(&quot;     删除任务：python \&quot;%s\&quot; --uninstall-task&quot; % target)</span><br><span class="line">    return 0</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def uninstall_task():</span><br><span class="line">    if not is_admin():</span><br><span class="line">        print(&quot;[ERROR] 需要管理员权限&quot;)</span><br><span class="line">        return 1</span><br><span class="line">    code, out = run_schtasks([&quot;/delete&quot;, &quot;/tn&quot;, TASK_NAME, &quot;/f&quot;])</span><br><span class="line">    if code != 0:</span><br><span class="line">        print(&quot;[WARN] 删除失败（可能本来就不存在）：&quot;)</span><br><span class="line">        print(out)</span><br><span class="line">        return 0</span><br><span class="line">    print(&quot;[OK] 已删除计划任务：%s&quot; % TASK_NAME)</span><br><span class="line">    return 0</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">def main(argv=None):</span><br><span class="line">    parser = argparse.ArgumentParser(</span><br><span class="line">        description=&quot;清理 MQTTServer 日志目录：保留今天正在写的那一个，其余全删。&quot;,</span><br><span class="line">        formatter_class=argparse.RawDescriptionHelpFormatter,</span><br><span class="line">        epilog=&quot;示例：\n&quot;</span><br><span class="line">               &quot;  python mqtt_log_cleanup.py --dry-run\n&quot;</span><br><span class="line">               &quot;  python mqtt_log_cleanup.py\n&quot;</span><br><span class="line">               &quot;  python mqtt_log_cleanup.py --keep-days 2\n&quot;,</span><br><span class="line">    )</span><br><span class="line">    parser.add_argument(&quot;--log-dir&quot;, default=DEFAULT_LOG_DIR,</span><br><span class="line">                        help=&quot;日志目录，默认 \&quot;log\&quot;（相对脚本所在目录），也可以给绝对路径&quot;)</span><br><span class="line">    parser.add_argument(&quot;--keep-days&quot;, type=int, default=0,</span><br><span class="line">                        help=&quot;保留几天（含今天）：0=只留今天的 .log；1=保留今天全部分片；2=今天+昨天&quot;)</span><br><span class="line">    parser.add_argument(&quot;--report&quot;, default=None, help=&quot;运行记录文件，默认 %%ProgramData%%\\MQTTCleanup\\cleanup.log&quot;)</span><br><span class="line">    parser.add_argument(&quot;--dry-run&quot;, action=&quot;store_true&quot;, help=&quot;只打印要删什么，不实际删除&quot;)</span><br><span class="line">    parser.add_argument(&quot;--force&quot;, action=&quot;store_true&quot;, help=&quot;跳过“目录名必须含 log”的安全检查&quot;)</span><br><span class="line">    parser.add_argument(&quot;--install-task&quot;, action=&quot;store_true&quot;, help=&quot;安装每日本机计划任务（需管理员）&quot;)</span><br><span class="line">    parser.add_argument(&quot;--uninstall-task&quot;, action=&quot;store_true&quot;, help=&quot;删除计划任务（需管理员）&quot;)</span><br><span class="line">    parser.add_argument(&quot;--task-time&quot;, default=TASK_TIME, help=&quot;计划任务执行时间，默认 %s&quot; % TASK_TIME)</span><br><span class="line">    args = parser.parse_args(argv)</span><br><span class="line"></span><br><span class="line">    if args.install_task:</span><br><span class="line">        return install_task(args.task_time)</span><br><span class="line">    if args.uninstall_task:</span><br><span class="line">        return uninstall_task()</span><br><span class="line"></span><br><span class="line">    # 控制台是 GBK 时保持原编码（只把无法编码的字符替换掉，别崩）；</span><br><span class="line">    # 输出被重定向到文件（计划任务）时统一用 UTF-8，方便记事本/grep 查看。</span><br><span class="line">    try:</span><br><span class="line">        if sys.stdout.isatty():</span><br><span class="line">            sys.stdout.reconfigure(errors=&quot;replace&quot;)</span><br><span class="line">        else:</span><br><span class="line">            sys.stdout.reconfigure(encoding=&quot;utf-8&quot;, errors=&quot;replace&quot;)</span><br><span class="line">    except Exception:</span><br><span class="line">        pass</span><br><span class="line"></span><br><span class="line">    report = Reporter(args.report if args.report is not None else default_report_path(), args.dry_run)</span><br><span class="line">    report.rotate()</span><br><span class="line"></span><br><span class="line">    started = time.time()</span><br><span class="line">    # 相对路径按“脚本所在目录”解析，而不是当前工作目录 —— 计划任务的工作目录</span><br><span class="line">    # 是 C:\Windows\System32，按 CWD 解析会指到错误的位置。</span><br><span class="line">    script_dir = os.path.dirname(os.path.abspath(__file__))</span><br><span class="line">    if os.path.isabs(args.log_dir):</span><br><span class="line">        log_dir = os.path.abspath(args.log_dir)</span><br><span class="line">        dir_note = &quot;&quot;</span><br><span class="line">    else:</span><br><span class="line">        log_dir = os.path.abspath(os.path.join(script_dir, args.log_dir))</span><br><span class="line">        dir_note = &quot;（= 脚本目录\\%s）&quot; % args.log_dir</span><br><span class="line">    log_dir = log_dir.rstrip(&quot;\\&quot;)</span><br><span class="line"></span><br><span class="line">    report(&quot;=&quot; * 72)</span><br><span class="line">    report(&quot;开始清理 v1.0.0 | dry_run=%s | keep_days=%d&quot; % (args.dry_run, args.keep_days))</span><br><span class="line"></span><br><span class="line">    # ---------------- 安全检查 ----------------</span><br><span class="line">    if not os.path.exists(log_dir):</span><br><span class="line">        report(&quot;目录不存在：%s%s&quot; % (log_dir, dir_note), &quot;ERROR&quot;)</span><br><span class="line">        return 1</span><br><span class="line">    if not os.path.isdir(log_dir):</span><br><span class="line">        report(&quot;不是目录：%s&quot; % log_dir, &quot;ERROR&quot;)</span><br><span class="line">        return 1</span><br><span class="line"></span><br><span class="line">    drive, tail = os.path.splitdrive(log_dir)</span><br><span class="line">    if not tail.strip(&quot;\\&quot;):</span><br><span class="line">        report(&quot;拒绝清理驱动器根目录：%s&quot; % log_dir, &quot;ERROR&quot;)</span><br><span class="line">        return 1</span><br><span class="line">    if &quot;log&quot; not in os.path.basename(log_dir).lower() and not args.force:</span><br><span class="line">        report(&quot;目录名不含 log，拒绝执行（确认无误可加 --force）：%s&quot; % log_dir, &quot;ERROR&quot;)</span><br><span class="line">        return 1</span><br><span class="line"></span><br><span class="line">    report(&quot;目标目录：%s%s&quot; % (log_dir, dir_note))</span><br><span class="line"></span><br><span class="line">    # ---------------- 清点 ----------------</span><br><span class="line">    files = collect_files(log_dir)</span><br><span class="line">    total_bytes = 0</span><br><span class="line">    for path in files:</span><br><span class="line">        try:</span><br><span class="line">            total_bytes += os.path.getsize(path)</span><br><span class="line">        except OSError:</span><br><span class="line">            pass</span><br><span class="line">    report(&quot;当前大小：%s，共 %d 个文件&quot; % (human(total_bytes), len(files)))</span><br><span class="line"></span><br><span class="line">    today = datetime.date.today()</span><br><span class="line">    current_name = today.strftime(&quot;%Y-%m-%d&quot;) + &quot;.log&quot;</span><br><span class="line">    cutoff = today - datetime.timedelta(days=max(0, args.keep_days - 1))</span><br><span class="line"></span><br><span class="line">    current_path = None</span><br><span class="line">    targets = []</span><br><span class="line">    kept_by_date = []</span><br><span class="line"></span><br><span class="line">    for path in files:</span><br><span class="line">        name = os.path.basename(path)</span><br><span class="line">        if name == current_name:</span><br><span class="line">            current_path = path</span><br><span class="line">            continue</span><br><span class="line">        if args.keep_days &gt;= 1:</span><br><span class="line">            d = name_date(name)</span><br><span class="line">            if d is None:</span><br><span class="line">                try:</span><br><span class="line">                    d = datetime.date.fromtimestamp(os.path.getmtime(path))</span><br><span class="line">                except OSError:</span><br><span class="line">                    d = None</span><br><span class="line">            if d is not None and d &gt;= cutoff:</span><br><span class="line">                kept_by_date.append(path)</span><br><span class="line">                continue</span><br><span class="line">        targets.append(path)</span><br><span class="line"></span><br><span class="line">    if current_path:</span><br><span class="line">        try:</span><br><span class="line">            size_now = os.path.getsize(current_path)</span><br><span class="line">        except OSError:</span><br><span class="line">            size_now = 0</span><br><span class="line">        report(&quot;保留当前文件：%s（%s），程序正在写&quot; % (current_name, human(size_now)))</span><br><span class="line">    if args.keep_days &gt;= 1:</span><br><span class="line">        report(&quot;按日期保留：%s 及之后（%d 个文件）&quot; % (cutoff.isoformat(), len(kept_by_date)))</span><br><span class="line"></span><br><span class="line">    target_bytes = 0</span><br><span class="line">    for path in targets:</span><br><span class="line">        try:</span><br><span class="line">            target_bytes += os.path.getsize(path)</span><br><span class="line">        except OSError:</span><br><span class="line">            pass</span><br><span class="line">    report(&quot;准备删除：%d 个文件，%s&quot; % (len(targets), human(target_bytes)))</span><br><span class="line"></span><br><span class="line">    if args.dry_run:</span><br><span class="line">        for path in targets[:50]:</span><br><span class="line">            try:</span><br><span class="line">                size_text = human(os.path.getsize(path))</span><br><span class="line">            except OSError:</span><br><span class="line">                size_text = &quot;?&quot;</span><br><span class="line">            print(&quot;    [dry] %s  (%s)&quot; % (path, size_text))</span><br><span class="line">        if len(targets) &gt; 50:</span><br><span class="line">            print(&quot;    [dry] ... 其余 %d 个省略&quot; % (len(targets) - 50))</span><br><span class="line">        report(&quot;DRY RUN 结束，未删除任何文件，用时 %.1fs&quot; % (time.time() - started))</span><br><span class="line">        return 0</span><br><span class="line"></span><br><span class="line">    # ---------------- 删除 ----------------</span><br><span class="line">    deleted = 0</span><br><span class="line">    skipped = 0</span><br><span class="line">    failed = 0</span><br><span class="line">    freed = 0</span><br><span class="line">    processed = 0</span><br><span class="line"></span><br><span class="line">    for path in targets:</span><br><span class="line">        processed += 1</span><br><span class="line">        if processed % 500 == 0:</span><br><span class="line">            report(&quot;  ... 已处理 %d / %d&quot; % (processed, len(targets)))</span><br><span class="line"></span><br><span class="line">        try:</span><br><span class="line">            size = os.path.getsize(path)</span><br><span class="line">        except OSError:</span><br><span class="line">            size = 0</span><br><span class="line"></span><br><span class="line">        # 只读文件先去掉只读属性，否则 remove 会失败</span><br><span class="line">        try:</span><br><span class="line">            os.chmod(path, stat.S_IWRITE)</span><br><span class="line">        except OSError:</span><br><span class="line">            pass</span><br><span class="line"></span><br><span class="line">        try:</span><br><span class="line">            os.remove(path)</span><br><span class="line">            deleted += 1</span><br><span class="line">            freed += size</span><br><span class="line">        except FileNotFoundError:</span><br><span class="line">            pass</span><br><span class="line">        except PermissionError:</span><br><span class="line">            skipped += 1</span><br><span class="line">            report(&quot;  [占用] %s（%s），下次再删&quot; % (path, human(size)), &quot;WARN&quot;)</span><br><span class="line">        except Exception as exc:</span><br><span class="line">            # 杀毒软件、文件锁驱动有时抛的不是 OSError，这里一并兜住</span><br><span class="line">            failed += 1</span><br><span class="line">            report(&quot;  [失败] %s：%s&quot; % (path, exc), &quot;WARN&quot;)</span><br><span class="line"></span><br><span class="line">    # ---------------- 清理空子目录 ----------------</span><br><span class="line">    removed_dirs = 0</span><br><span class="line">    for dirpath, _dirnames, _filenames in os.walk(log_dir, topdown=False):</span><br><span class="line">        if os.path.abspath(dirpath) == log_dir:</span><br><span class="line">            continue</span><br><span class="line">        try:</span><br><span class="line">            if not os.listdir(dirpath):</span><br><span class="line">                os.rmdir(dirpath)</span><br><span class="line">                removed_dirs += 1</span><br><span class="line">        except OSError:</span><br><span class="line">            pass</span><br><span class="line"></span><br><span class="line">    # ---------------- 汇总 ----------------</span><br><span class="line">    remaining_files = collect_files(log_dir)</span><br><span class="line">    remaining_bytes = 0</span><br><span class="line">    for path in remaining_files:</span><br><span class="line">        try:</span><br><span class="line">            remaining_bytes += os.path.getsize(path)</span><br><span class="line">        except OSError:</span><br><span class="line">            pass</span><br><span class="line"></span><br><span class="line">    report(&quot;已删除：%d 个文件&quot; % deleted)</span><br><span class="line">    if skipped:</span><br><span class="line">        report(&quot;被占用：%d 个（程序正在写，下次运行会删）&quot; % skipped)</span><br><span class="line">    if failed:</span><br><span class="line">        report(&quot;删不掉：%d 个（权限或文件被安全软件锁住）&quot; % failed, &quot;WARN&quot;)</span><br><span class="line">    if removed_dirs:</span><br><span class="line">        report(&quot;清理空目录：%d 个&quot; % removed_dirs)</span><br><span class="line">    report(&quot;释放空间：%s&quot; % human(freed))</span><br><span class="line">    report(&quot;剩余大小：%s，共 %d 个文件&quot; % (human(remaining_bytes), len(remaining_files)))</span><br><span class="line">    report(&quot;用时 %.1fs，退出码 %d&quot; % (time.time() - started, 1 if failed else 0))</span><br><span class="line"></span><br><span class="line">    return 1 if failed else 0</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">if __name__ == &quot;__main__&quot;:</span><br><span class="line">    sys.exit(main())</span><br><span class="line"></span><br></pre></td></tr></table></figure></div>
+
+
+		</div>
+
+		
+
+		
+
+		
+
+		
+		<div class="article-nav my-8 flex justify-between items-center px-2 sm:px-6 md:px-8">
+			
+			
+			<div class="article-next border-border-color shadow-redefine-flat shadow-shadow-color-2 rounded-medium px-4 py-2 hover:shadow-redefine-flat-hover hover:shadow-shadow-color-2">
+				<a class="next" rel="next" href="/2026/11/18/25%20FreeRTOS-01/">
+					<span class="title flex justify-center items-center">
+						<span class="post-nav-title-item truncate max-w-48">FreeRTOS-01</span>
+						<span class="post-nav-item">Next posts</span>
+					</span>
+					<span class="right arrow-icon flex justify-center items-center">
+						<i class="fa-solid fa-chevron-right"></i>
+					</span>
+				</a>
+			</div>
+			
+		</div>
+		
+
+
+		
+	</div>
+
+	
+	<div class="toc-content-container">
+		<div class="post-toc-wrap">
+	<div class="post-toc">
+		<div class="toc-title">On this page</div>
+		<div class="page-title">mqtt server清理脚本</div>
+		<ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E8%84%9A%E6%9C%AC%E4%B8%8E%E8%AE%A1%E5%88%92%E4%BB%BB%E5%8A%A1"><span class="nav-text">脚本与计划任务</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#1-%E6%80%BB%E8%A7%88"><span class="nav-text">1 总览</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E9%83%A8%E7%BD%B2%E8%BF%90%E8%A1%8C"><span class="nav-text">2 部署运行</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E8%BF%90%E7%BB%B4"><span class="nav-text">3 运维</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%E5%BD%95"><span class="nav-text">附录</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#install-task-bat"><span class="nav-text">install_task.bat</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#mqtt-log-cleanup-py"><span class="nav-text">mqtt_log_cleanup.py</span></a></li></ol></li></ol></li></ol>
+
+	</div>
+</div>
+	</div>
+	
+</div>
+			</div>
+
+			
+		</div>
+		
+
+    
+		
+		
+	</div>
+
+	
+	<div class="post-tools">
+		<div class="post-tools-container">
+	<ul class="article-tools-list">
+		<!-- TOC aside toggle -->
+		
+		<li class="right-bottom-tools page-aside-toggle">
+			<i class="fa-regular fa-outdent"></i>
+		</li>
+		
+
+		<!-- go comment -->
+		
+	</ul>
+</div>
+	</div>
+	
+
+	<div class="right-side-tools-container">
+		<div class="side-tools-container">
+	<ul class="hidden-tools-list">
+		<li class="right-bottom-tools tool-font-adjust-plus flex justify-center items-center">
+			<i class="fa-regular fa-magnifying-glass-plus"></i>
+		</li>
+
+		<li class="right-bottom-tools tool-font-adjust-minus flex justify-center items-center">
+			<i class="fa-regular fa-magnifying-glass-minus"></i>
+		</li>
+
+		<li class="right-bottom-tools tool-dark-light-toggle flex justify-center items-center">
+			<i class="fa-regular fa-moon"></i>
+		</li>
+
+		<!-- rss -->
+		
+
+		
+
+		<li class="right-bottom-tools tool-scroll-to-bottom flex justify-center items-center">
+			<i class="fa-regular fa-arrow-down"></i>
+		</li>
+	</ul>
+
+	<ul class="visible-tools-list">
+		<li class="right-bottom-tools toggle-tools-list flex justify-center items-center">
+			<i class="fa-regular fa-cog fa-spin"></i>
+		</li>
+		
+		<li class="right-bottom-tools tool-scroll-to-top flex justify-center items-center">
+			<i class="arrow-up fas fa-arrow-up"></i>
+			<span class="percent"></span>
+		</li>
+		
+		
+	</ul>
+</div>
+	</div>
+
+	<div class="image-viewer-container">
+	<img src="">
+</div>
+
+	
+
+</main>
+
+
+<script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/Swup.min.js" ></script><script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/SwupSlideTheme.min.js" ></script><script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/SwupScriptsPlugin.min.js" ></script><script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/SwupProgressPlugin.min.js" ></script><script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/SwupScrollPlugin.min.js" ></script><script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/SwupPreloadPlugin.min.js" ></script>
+<script>
+    const swup = new Swup({
+        plugins: [
+            new SwupScriptsPlugin({
+                optin: true,
+            }),
+            new SwupProgressPlugin(),
+            new SwupScrollPlugin({
+                offset: 80,
+            }),
+            new SwupSlideTheme({
+                mainElement: ".main-content-body",
+            }),
+            new SwupPreloadPlugin(),
+        ],
+        containers: ["#swup"],
+    });
+</script>
+
+
+
+
+	<script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/tools/imageViewer.js" ></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/utils.js" ></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/main.js" ></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/layouts/navbarShrink.js" ></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/tools/scrollTopBottom.js" ></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/tools/lightDarkSwitch.js" ></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/layouts/categoryList.js" ></script>
+
+
+
+
+    <script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/tools/codeBlock.js" ></script>
+
+
+
+    <script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/layouts/lazyload.js" ></script>
+
+
+
+
+
+  <script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/Typed.min.js" ></script>
+  <script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/plugins/typed.js" ></script>
+
+
+
+
+
+    <script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/minimasonry.min.js" ></script>
+    <script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/plugins/masonry.js" ></script>
+
+
+
+    <script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/anime.min.js" ></script>
+
+
+
+
+    <script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/tools/tocToggle.js" data-swup-reload-script></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/layouts/toc.js" data-swup-reload-script></script><script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/plugins/tabs.js" data-swup-reload-script></script>
+
+
+<script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/moment-with-locales.min.js" data-swup-reload-script></script>
+<script type="module" src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/layouts/essays.js" data-swup-reload-script></script>
+
+
+
+
+	
+	<div id="aplayer"></div>
+<script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/libs/APlayer.min.js" ></script>
+<script  src="https://sunrisedawn.oss-cn-hangzhou.aliyuncs.com/hexo-theme-redefine/2.8.5/source/js/build/plugins/aplayer.js" ></script>
+
+	
+</body>
+
+</html>
